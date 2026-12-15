@@ -1,0 +1,2 @@
+import { chromium } from 'playwright'; import fs from 'fs';
+const [out,...f]=process.argv.slice(2); const b=await chromium.launch(); const p=await b.newPage({viewport:{width:f.length*330,height:715}}); await p.setContent('<body style="margin:0;display:flex">'+f.map(x=>`<img style="width:330px" src="data:image/png;base64,${fs.readFileSync(x).toString('base64')}">`).join('')); await p.waitForTimeout(300); await p.screenshot({path:out}); await b.close();

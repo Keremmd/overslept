@@ -1,0 +1,2 @@
+// How forgiving is it? Random swipes at finger speed, counting burns per swipe in every hour.
+import { chromium } from 'playwright'; const b = await chromium.launch(), p = await b.newPage(); await p.goto('http://localhost:5210/lab.html'); await p.waitForFunction(() => window.__g?.swing); for (const v of [60, 110]) console.log(v + ' deg/s', JSON.stringify(await p.evaluate((v) => __g.swing(v), v))); await b.close();

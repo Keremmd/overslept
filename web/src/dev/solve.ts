@@ -1,0 +1,22 @@
+// Dev only. Proves that an hour can be finished, and with how many sun moves.
+import { G } from '../game/assets';
+import { LEVELS, Shade, N, ix, cx, cz, type Level } from '../game/shade';
+const DA = 5, DE = 6;
+/** Breadth-first search over (sun azimuth, sun height, creature cell, stars) for hours without moving parts. */
+export function solve(i: number, need = 7, over: Partial<Level> = {}, cap = 160000) {
+  const L = { ...LEVELS[i], ...over } as Level, s = new Shade(L, G('L' + (i + 1))), els: number[] = []; if (L.el) for (let e = L.el[0]; e <= L.el[1]; e += DE) els.push(e); else els.push(L.sun[1]);
+  const nA = 360 / DA, grids = new Map<number, [Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>]>(), use = (a: number, e: number) => { const k = a * 100 + e; let g = grids.get(k); if (!g) { s.cast(a * DA, els[e]); g = [new Uint8Array(s.lit), new Uint8Array(s.depth)]; grids.set(k, g); } s.lit = g[0]; s.depth = g[1]; };
+  const a0 = Math.round(L.sun[0] / DA) % nA, e0 = els.reduce((b, x, k) => (Math.abs(x - L.sun[1]) < Math.abs(els[b] - L.sun[1]) ? k : b), 0);
+  const settle = (c: number, got: number): [number, number, boolean] => { if (s.lit[c]) { const r = s.refuge(c, 2.6); if (r < 0) return [-1, got, false]; c = r; } for (let k = 0; k < 5; k++) { const t = s.choose(c, got); if (t.kind === 9) return [t.goal, got, true]; c = t.goal; if (t.kind < 0) break; got |= 1 << t.kind; } return [c, got, false]; };
+  use(a0, e0); const st = settle(s.snap(L.start[0], L.start[1]), 0); if (st[0] < 0) return { i: i + 1, bad: 'start lit' }; if (st[2]) return { i: i + 1, bad: 'already solved' };
+  const key = (a: number, e: number, c: number, g: number) => ((a * 16 + e) * 8 + g) * (N * N) + c, seen = new Map<number, number>(), q: [number, number, number, number, number][] = [[a0, e0, st[0], st[1], 0]]; seen.set(key(a0, e0, st[0], st[1]), -1); let first = -1; const reach = new Map<number, number>();
+  for (let h = 0; h < q.length && q.length < cap; h++) { const [a, e, c, g, d] = q[h]; if (!reach.has(c)) reach.set(c, d);
+    for (const [da, de] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const A = (a + da + nA) % nA, E = e + de; if (E < 0 || E >= els.length) continue; use(A, E); const [n, got, win] = settle(c, g); if (n < 0) continue; if (win) { if (first < 0) first = d + 1; if ((got & need) === need) { const path: number[][] = [[A * DA, els[E]]]; let p = h; while (p > 0) { path.push([q[p][0] * DA, els[q[p][1]]]); p = seen.get(key(q[p][0], q[p][1], q[p][2], q[p][3]))!; } let turns = 0; path.reverse(); for (let k = 2; k < path.length; k++) { const u = (path[k][0] - path[k - 1][0] + 540) % 360 - 180, v = (path[k - 1][0] - path[k - 2][0] + 540) % 360 - 180; if (u * v < 0) turns++; } return { i: i + 1, steps: d + 1, first, turns, states: q.length, path }; } continue; } const k = key(A, E, n, got); if (seen.has(k)) continue; seen.set(k, h); q.push([A, E, n, got, d + 1]); } }
+  return { i: i + 1, fail: true, first, states: q.length, reach: [...reach].map(([c, d]) => [+cx(c).toFixed(1), +cz(c).toFixed(1), d]).filter((_, k) => k % 12 === 0) };
+}
+/** Tries many star and hatch spots and keeps the most interesting solvable set. */
+export function tune(i: number, lo: number, hi: number, tries: number, seed = 1) {
+  let r = seed; const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647), out: any[] = [], L = LEVELS[i], s = new Shade(L, G('L' + (i + 1))); s.cast(L.sun[0], L.sun[1]); const dark = s.cells.filter((c) => !s.lit[c] && s.depth[c] >= 2), open = s.cells.filter((c) => { const x = cx(c), z = cz(c); return Math.hypot(x, z) < 6.1 && L.feet.every((f) => Math.hypot(f.x - x, f.z - z) > (f.r ?? Math.max(f.w!, f.d!) / 2) * 0.8 + 1.25); }); const pick = (a: number[]) => { const c = a[Math.floor(rnd() * a.length)]; return [+cx(c).toFixed(2), +cz(c).toFixed(2)]; }, gap = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  if (!dark.length) return 'no dark start'; for (let t = 0; t < tries; t++) { const start = pick(dark), hatch = pick(open), stars = [pick(open), pick(open), pick(open)]; const all = [start, hatch, ...stars]; if (all.some((a, x) => all.some((b, y) => y > x && gap(a, b) < 3))) continue; const z = solve(i, 7, { start, hatch, stars }, 60000) as any; if (!z.steps || z.steps < lo || z.steps > hi) continue; out.push({ start, hatch, stars, steps: z.steps, first: z.first, turns: z.turns, score: z.steps + z.turns * 6 - Math.abs(z.first - z.steps * 0.6) }); } return out.sort((a, b) => b.score - a.score).slice(0, 4);
+}
+void ix;

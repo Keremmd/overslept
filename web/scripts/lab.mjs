@@ -1,0 +1,2 @@
+import { chromium } from 'playwright'; const b = await chromium.launch(), p = await b.newPage(); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => m.type() === 'error' && console.log(m.text()));
+await p.goto('http://localhost:5210/lab.html'); await p.waitForFunction(() => window.__g?.solve, null, { timeout: 30000 }); const r = await p.evaluate(process.argv[2]); for (const x of Array.isArray(r) ? r : [r]) console.log(JSON.stringify(x)); await b.close();

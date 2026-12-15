@@ -1,0 +1,4 @@
+// App icon: the creature in its shadow, rendered by the game itself.
+import { chromium } from 'playwright'; const b = await chromium.launch({ channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 1024, height: 1024 }, deviceScaleFactor: 1 });
+await p.goto('http://localhost:5210/'); await p.waitForTimeout(3000); await p.addStyleTag({ content: '.ui{display:none!important}' }); await p.evaluate(() => { __g.game.enter(0); }); await p.waitForTimeout(2500);
+await p.evaluate(async () => { __g.PALS.morning.lit.set('#ff8468'); const g = __g.game; g.frame = () => {}; g.az = g.tAz = 138; g.mood = 'idle'; g.x = -3.75; g.z = 4.05; g.vx = g.vz = 0; g.L = { ...g.L, stars: [[-50, 0], [-50, 0], [-50, 0]], hatch: [-50, 0] }; window.__icon = JSON.parse('[0,1.0,0,12.6]'); }); await p.waitForTimeout(1500); await p.screenshot({ path: process.argv[2] }); await b.close();
